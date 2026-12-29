@@ -20,7 +20,7 @@ function setMult(m) { G.mult = clamp(m, 1, 5); $('mu').textContent = '×' + G.mu
 function loadWorld(k) { if (W && W.k === k && !W.used) return; if (W) W.kill(); clearEnts(); W = new World(k, scene); W.tone(0); }
 function setVan(k) { if (van) scene.remove(van); van = makeVan(k); van.k = k; van.traverse(o => { if (o.isMesh) o.frustumCulled = false; }); scene.add(van);
 }
-function crewUp(list) { van.crew.clear(); ['ruby', 'kiara', ...list].slice(0, 6).forEach((id, i) => { const goat = id === 'gus', o = goat ? makeGoat() : makeHero(id, 1), z = [-.7, -.3, .2, .6, 1.1, -.95][i], x = i % 2 ? -.17 : -.67; o.position.set(x, goat ? 2.2 : 1.74, z); o.scale.setScalar(goat ? .7 : .86 * (LOOKS[id]?.short || 1)); van.crew.add(o); }); }
+function crewUp() { van.crew.clear(); } // everyone rides inside
 // ---- parked on the beach
 const parkG = new T.Group(); scene.add(parkG);
 function park(ids, p) {

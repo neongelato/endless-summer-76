@@ -31,7 +31,7 @@ function parkLight() { W.sun.target.position.copy(van.position); W.sun.position.
 function parkStep(dt) { uWind.value = .3 + W.I.wind * .5; W.follow(cam.position, G.t, dt, W.I.wind * -W.I.side); parkG.children.forEach(o => o.pz && o.pose?.(o.pz, G.t)); }
 
 // ---- driving
-let ents = [], vis = []; function clearEnts() { for (const e of vis) if (e.m) scene.remove(e.m); vis = []; ents = []; }
+let ents = [], vis = []; function clearEnts() { Hop.end(); for (const e of vis) if (e.m) scene.remove(e.m); vis = []; ents = []; }
 const head1 = new T.SpotLight('#ffe9b0', 0, 90, .5, .7, 1.2); scene.add(head1, head1.target);
 function startDrive(k, film) {
   if (W && W.used) { W.kill(); W = null; } loadWorld(k); W.used = true; clearEnts(); parkG.clear(); ents = film ? W.E.filter(e => ['shell', 'flamingo'].includes(e.t)) : W.E.slice(); G.riders = W.E.filter(e => e.t === 'rider'); crewUp([]); van.rotation.set(0, 0, 0); van.rotation.order = 'YXZ'; van.pit = 0;
@@ -56,10 +56,10 @@ const dot = d => G.dots.find(q => Math.abs(q.dataset.d - d) < 1)?.classList.add(
 // a stop: the van rests, the camera swings round for a moment
 function stage(dur, side, dist, h, on) { G.stage = { t: 0, dur, side, dist, h, on }; G.rest = dur; }
 function board(e) {
-  const r = e.r; e.done = 1; G.crew.push(r.id); const from = e.m.position.clone(); drop(e); dot(e.d); crewUp(G.crew);
+  const r = e.r; e.done = 1; G.crew.push(r.id); vis = vis.filter(q => q !== e); dot(e.d); const hs = e.lat > 0 ? 1 : -1;
   if (r.role === 'b') ({ kai() { G.wax = 1; }, nana() { points(400 / G.mult, van.position); }, rusty() { G.shield = 2; }, coco() { G.dbl = 25; }, lars() { points(-150); G.magnet = 1; }, rick() { points(-Math.round(G.pts * .1)); }, gus() { points(-100); G.animals = 1; }, mia() { G.calmW = 1; } })[r.id]();
   else { G.tips.push({ id: r.id, name: r.name, x: r.x, good: r.role === 's' }); }
-  points(100, van.position); if (r.role === 'b') say(r.name, r.say, r.eff, !r.good); else { say(r.name, r.x, 'Is it true? Kept for later', 0); sayT = 5.2; } Snd.play(r.role !== 'b' ? 'key' : r.good ? 'good' : r.goat ? 'bleat' : 'bad'); stage(r.role === 'b' ? 1.7 : 2.4, e.lat > 0 ? 1 : -1, 8.5, 3.2); setTimeout(() => G.state === 'drive' && snap(r.name + ' hops in', 'van'), 500); hud();
+  points(100, van.position); if (r.role === 'b') say(r.name, r.say, r.eff, !r.good); else { say(r.name, r.x, 'Is it true? Kept for later', 0); sayT = 5.2; } Snd.play(r.role !== 'b' ? 'key' : r.good ? 'good' : r.goat ? 'bleat' : 'bad'); stage(5, hs, 8.5, 3.2); e.m.nm = r.name; Hop.start(e, hs); sayT = 5; hud();
 }
 function visit(e) {
   e.done = 1; dot(e.d); drop(e); const s = e.lat > 0 ? 1 : -1;
@@ -125,12 +125,12 @@ function drive(dt) {
 }
 function driveCam(dt, head) {
   const P = tall(), fx = Math.sin(head + G.rel * .25), fz = -Math.cos(head + G.rel * .25), p = van.position; G.shake = Math.max(0, G.shake - dt * 2.4); const sh = calm ? 0 : Math.sin(G.t * 47) * G.shake * .09;
-  let S0 = G.stage; if (S0) { S0.t += dt; if (S0.t > S0.dur) { G.stage = S0 = null; if (save.cab) setCab(1); } else if (van.cab.visible && !G.radT) setCab(0); }
+  let S0 = G.stage; if (S0) { S0.t += dt; if (S0.t > S0.dur) { if (S0.hop) { Hop.end(); G.camI = 1; } G.stage = S0 = null; if (save.cab) setCab(1); } else if (van.cab.visible && !G.radT) setCab(0); }
   if (G.radT > 0) { radioCam(dt); W.follow(cam.position, G.t, dt, G.wind); return; }
   if (G.v < -.6 && van.cab.visible) { setCab(0); G.rc = 1; G.camI = 1; } else if (G.rc && G.v > .8 && !S0) { G.rc = 0; if (save.cab) setCab(1); }
   if (van.cab.visible && !(G.open > .7)) { FX.dof[0] = 0; cockpit(dt); if (!G.drag) { G.look[0] *= 1 - Math.min(1, dt * 2.5); G.look[1] *= 1 - Math.min(1, dt * 2.5); } van.updateMatrixWorld(); const E = van.eye; cp.copy(E); cp.x += P ? -.27 : .07; cam.position.copy(cp.applyMatrix4(van.matrixWorld)); const yw = clamp(G.look[0], -.28, .4), pt = clamp(G.look[1], -.12, .12) - (P ? .3 : .255) + sh * .1; eul.set(pt, -yw, 0, 'YXZ'); cam.quaternion.copy(van.quaternion).multiply(quo.setFromEuler(eul)); cam.fov = cabFov(); near1(.12); }
   else { near1(.5); if (G.open > .7 && van.cab.visible) { van.body.visible = true; van.cab.visible = false; van.wheels.forEach(w => w.visible = true); } const bq = ss(0, 1, G.rvs), D = (P ? 12.4 : 9.6) + bq * 5 - clamp(G.dv * .05, -.5, .6), H = (P ? 5.7 : 4.1) + bq * 4.4; cp.set(p.x - fx * D, p.y - G.y * .55 + H - Math.sin(van.pit) * 5, p.z - fz * D); cp.y = Math.max(cp.y, W.ground(cp.x, cp.z) + 1.4); if (G.camI) { G.cy = cp.y; G.camI = 0; } G.cy += (cp.y - G.cy) * Math.min(1, dt * 6); cp.y = G.cy; W.pos(G.d + 11 - bq * 14, G.lat * .6, _l); G.lx = G.camI0 === undefined ? _l.x - p.x : G.lx + (_l.x - p.x - G.lx) * Math.min(1, dt * 4.5); G.camI0 = 1; _l.x = p.x + G.lx; cl.copy(_l); cl.y = lerp(p.y - G.y, _l.y, .7) + 1.8 + G.y * .35 + sh; let fv = (P ? 68 : 54) + clamp(G.v - 14, 0, 14) * .75;
-    if (S0) { const ds = S0.dist * (P ? 1.45 : 1), q = ss(0, .55, S0.t) * (1 - ss(S0.dur - .5, S0.dur, S0.t)), a = .55 + S0.t * .1, rx = Math.cos(head), rz = Math.sin(head); sp.set(p.x + Math.sin(head) * ds * a - rx * S0.side * ds * .8, p.y + S0.h, p.z - Math.cos(head) * ds * a - rz * S0.side * ds * .8); sl.set(p.x + rx * S0.side * 1.3, p.y + 1.9, p.z + rz * S0.side * 1.3); cp.lerp(sp, q); cl.lerp(sl, q); fv = lerp(fv, P ? 62 : 48, q); cp.y = Math.max(cp.y, W.ground(cp.x, cp.z) + 1); FX.dof = [q * .85, S0.dist, 9]; } else FX.dof[0] = 0;
+    if (S0) { const ds = S0.dist * (P ? 1.45 : 1), q = ss(0, .55, S0.t) * (1 - ss(S0.dur - .5, S0.dur, S0.t)), a = .55 + S0.t * .1, rx = Math.cos(head), rz = Math.sin(head); sp.set(p.x + Math.sin(head) * ds * a - rx * S0.side * ds * .8, p.y + S0.h, p.z - Math.cos(head) * ds * a - rz * S0.side * ds * .8); sl.set(p.x + rx * S0.side * 1.3, p.y + 1.9, p.z + rz * S0.side * 1.3); cp.lerp(sp, q); cl.lerp(sl, q); fv = lerp(fv, P ? 62 : 48, q); cp.y = Math.max(cp.y, W.ground(cp.x, cp.z) + 1); FX.dof = [q * .85, S0.dist, 9]; if (S0.hop) fv = Hop.cam(S0.t, dt, P, fv); } else FX.dof[0] = 0;
     if (G.open > 0) { const u = 1 - G.open / 4.2, q = 1 - ss(.30, 1, u), s = I0(), a = lerp(.5, 2.7, ss(0, 1, u)), r = P ? 25 : 15; sp.set(p.x - Math.sin(a) * s * r, p.y + 1.5 + ss(.1, .8, u) * 4, p.z - Math.cos(a) * r); sl.set(p.x, p.y + 1.7, p.z); sp.y = Math.max(sp.y, W.ground(sp.x, sp.z) + 1.1); cp.lerp(sp, q); cl.lerp(sl, q); fv = lerp(fv, P ? 62 : 38, q); FX.dof = [q * .8, 17, 14]; }
     cam.position.copy(cp); cam.lookAt(cl); if (!calm) cam.rotateZ(clamp(-G.rel * .10 - F0() * .9, -.05, .05)); cam.fov = fv; }
   cam.updateProjectionMatrix(); W.follow(cam.position, G.t, dt, G.wind);
